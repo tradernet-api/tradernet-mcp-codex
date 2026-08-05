@@ -1,181 +1,176 @@
----
-title: Tradernet MCP for Codex
----
-
 # Tradernet MCP for Codex
 
-**Connect [OpenAI Codex](https://openai.com/codex) to the Tradernet API over [Model Context Protocol](https://modelcontextprotocol.io/).**
+**Trade-grade Tradernet API tools inside OpenAI Codex — connect in one agent message.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](.codex-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](https://github.com/tradernet-api/tradernet-mcp-codex/blob/master/.codex-plugin/plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-0A84FF.svg)](https://modelcontextprotocol.io/)
 [![Platform](https://img.shields.io/badge/platform-OpenAI%20Codex-0A84FF.svg)](https://openai.com/codex)
 [![GitHub stars](https://img.shields.io/github/stars/tradernet-api/tradernet-mcp-codex?style=social)](https://github.com/tradernet-api/tradernet-mcp-codex/stargazers)
 
-[Tradernet API docs](https://tradernet.com/tradernet-api/mcp) ·
+[Landing](https://mcp.tradernet.com/) ·
+[API docs](https://tradernet.com/tradernet-api/mcp) ·
+[Get API key](https://tradernet.com/tradernet-api/auth-api) ·
 [Report issue](https://github.com/tradernet-api/tradernet-mcp-codex/issues)
 
 ---
 
-> **Warning:** Tradernet MCP operates against a **real Tradernet account**. Orders, tariffs, uploads, watchlist edits, alerts, and account-switching actions can affect real account state and money. Use a dedicated test account.
+> **Warning:** Every call runs against a **real Tradernet account** — real data, orders and money. Use a dedicated test account, not your production one.
 
-## Overview
+## Connect in one agent message
 
-Tradernet MCP for Codex connects Codex to the Tradernet API through Model Context Protocol over **Streamable HTTP** (`https://tradernet.com/mcp/tn`).
-
-The plugin exposes ~**61 tools** for quotes, historical candles, market references, news, portfolio reads, orders, reports, tariffs, watchlists, alerts, and SID-based session utilities — with safety guidance baked into the bundled skill.
-
-## Features
-
-| Capability | Description |
-|------------|-------------|
-| **Codex plugin** | `.codex-plugin/plugin.json` manifest with MCP server reference |
-| **MCP config** | `.mcp.json` — `TN` endpoint with `env_http_headers` (no hardcoded secrets) |
-| **Skill** | `tradernet-mcp` — workflows, SID refresh, read vs write/trade safety |
-| **Env-only secrets** | `TN_API_KEY`, `TN_API_SECRET`, optional `TN_LOGIN` / `TN_PASSWORD` / `TN_SID` |
-
-## Table of contents
-
-- [Contents](#contents)
-- [Requirements](#requirements)
-- [Secrets](#secrets)
-- [SID cache](#sid-cache)
-- [MCP configuration](#mcp-configuration)
-- [Safety model](#safety-model)
-- [Installation](#installation)
-- [Development](#development)
-- [Related integrations](#related-integrations)
-- [License](#license)
-
-## Contents
-
-| File | Purpose |
-|------|---------|
-| `.codex-plugin/plugin.json` | Codex plugin manifest |
-| `.mcp.json` | Codex MCP server config for `TN` |
-| `skills/tradernet-mcp/SKILL.md` | Codex workflow, SID refresh, and safety guidance |
-
-## Requirements
-
-1. A Tradernet account with API access.
-2. A Tradernet API key pair from [tradernet.com/tradernet-api/auth-api](https://tradernet.com/tradernet-api/auth-api).
-3. [Codex](https://openai.com/codex) with plugin and MCP support.
-4. Environment variables for credentials.
-
-## Secrets
-
-Do not put secrets in the repo or in plugin files. Use environment variables:
+1. Create an [API key](https://tradernet.com/tradernet-api/auth-api) (`apiSecret` is shown only once).
+2. Save credentials locally (**never paste secrets into chat**):
 
 ```bash
-export TN_API_KEY="your-api-key"
-export TN_API_SECRET="your-api-secret"
-export TN_LOGIN="user@example.com"
-export TN_PASSWORD="your-password"
-```
-
-Recommended local file:
-
-```bash
-mkdir -p ~/.config/tn-mcp
-chmod 700 ~/.config/tn-mcp
-```
-
-`~/.config/tn-mcp/credentials.env`:
-
-```bash
-export TN_API_KEY="your-api-key"
-export TN_API_SECRET="your-api-secret"
-export TN_LOGIN="user@example.com"
-export TN_PASSWORD="your-password"
-```
-
-Use mode `600` for the file:
-
-```bash
+mkdir -p ~/.config/tn-mcp && chmod 700 ~/.config/tn-mcp
+cat > ~/.config/tn-mcp/credentials.env <<'EOF'
+export TN_API_KEY="your-apiKey"
+export TN_API_SECRET="your-apiSecret"
+# optional — SID / login tools:
+# export TN_LOGIN="user@example.com"
+# export TN_PASSWORD="your-password"
+EOF
 chmod 600 ~/.config/tn-mcp/credentials.env
 ```
 
-## SID cache
+Edit the placeholders in that file yourself (a text editor is fine). Do not send
+keys or passwords to the agent.
 
-`TN_SID` is optional. Most HMAC tools use `TN_API_KEY` and `TN_API_SECRET`.
-
-For Codex-local SID caching, use:
-
-```bash
-~/.codex/tn-mcp/session.env
-```
-
-with:
+3. Load env and **start Codex from that same shell** (GUI / Dock / Start Menu
+   launches often miss these variables):
 
 ```bash
-export TN_SID="session-id"
+source ~/.config/tn-mcp/credentials.env
+# optional — also load a refreshed SID later:
+# [ -f ~/.config/tn-mcp/session.env ] && source ~/.config/tn-mcp/session.env
+
+# fully quit Codex first, then relaunch from this shell, e.g.:
+codex
 ```
 
-The SID is a live session token. Keep the file local and use mode `600`.
+Optional persistent load in `~/.zshrc` / `~/.bashrc`:
 
-## MCP configuration
+```bash
+[ -f ~/.config/tn-mcp/credentials.env ] && source ~/.config/tn-mcp/credentials.env
+[ -f ~/.config/tn-mcp/session.env ] && source ~/.config/tn-mcp/session.env
+```
 
-The plugin ships this Codex MCP server config:
+4. In Codex, paste:
 
-```json
-{
-  "mcpServers": {
-    "TN": {
-      "url": "https://tradernet.com/mcp/tn",
-      "env_http_headers": {
-        "X-TN-API-Key": "TN_API_KEY",
-        "X-TN-API-Secret": "TN_API_SECRET",
-        "X-TN-SID": "TN_SID"
-      }
+```
+Connect Tradernet MCP for Codex.
+
+1) Do not print or request secrets in chat. Confirm that
+   ~/.config/tn-mcp/credentials.env exists with TN_API_KEY and TN_API_SECRET.
+   If missing — create the file with empty placeholders and stop; tell me to
+   fill it in myself, then re-run.
+
+2) Merge this into the active Codex MCP config (.mcp.json in this project, or
+   the user/plugin MCP config Codex is using) under "mcpServers", without
+   removing other servers:
+
+  "TN": {
+    "url": "https://tradernet.com/mcp/tn",
+    "env_http_headers": {
+      "X-TN-API-Key": "TN_API_KEY",
+      "X-TN-API-Secret": "TN_API_SECRET",
+      "X-TN-SID": "TN_SID"
     }
   }
-}
+
+3) Ask me to fully quit Codex and relaunch from a terminal where
+   credentials.env (and session.env if present) are sourced.
+   Soft reload alone does not re-read process environment for env headers.
+
+4) Verify in order:
+   - reference_get_market_status
+   - quotes_get with { "tickers": ["AAPL.US"] }
+   - portfolio_get
+   Report which step failed and why.
 ```
 
-The config contains only environment variable names. It does not contain credentials.
+Done when those three calls succeed. You get ~**61 tools**: quotes, portfolio,
+orders, news, alerts, watchlists, analytics, tariffs/plans, reports and more.
 
-## Safety model
+Same public endpoint for every client: `https://tradernet.com/mcp/tn`.
 
-Read-only tools can run when requested:
+## Full Codex plugin (optional)
 
-- quotes, historical candles, news, market status
-- portfolio reads, report reads, tariff reads
+The one-message path wires the MCP channel. This repository also ships a
+**Codex plugin** with MCP approval defaults and a safety skill.
 
-Write or trade tools require explicit confirmation:
+| Component | Path | Purpose |
+|-----------|------|---------|
+| Plugin manifest | `.codex-plugin/plugin.json` | Codex plugin metadata + MCP/skill pointers |
+| MCP config | `.mcp.json` | `TN` endpoint + `env_http_headers` + write/trade prompts |
+| Skill | `skills/tradernet-mcp/SKILL.md` | workflows, SID refresh, read vs write/trade safety |
 
-- placing or canceling orders, changing tariffs
-- uploading files, editing alerts or watchlists
-- switching connected users, login or SMS authentication
-
-See `skills/tradernet-mcp/SKILL.md` for the full runbook.
-
-## Installation
+### Install plugin locally
 
 ```bash
 git clone https://github.com/tradernet-api/tradernet-mcp-codex.git
-# Install as a local Codex plugin (path depends on your Codex setup)
+# Install/enable as a local Codex plugin (path depends on your Codex setup)
 ```
 
 1. Export credentials (`~/.config/tn-mcp/credentials.env`).
 2. Install/enable the plugin in Codex.
-3. Verify the `TN` MCP server is connected.
-4. Try a read-only call: `reference_get_market_status` → `quotes_get` → `portfolio_get`.
+3. Fully quit and relaunch Codex from a shell where env is sourced.
+4. Verify the `TN` MCP server is connected, then smoke-check:
+   `reference_get_market_status` → `quotes_get` `{ "tickers": ["AAPL.US"] }` →
+   `portfolio_get`.
 
-## Development
-
-Validate the plugin before publishing or installing:
+Validate before publishing or installing:
 
 ```bash
 python3 ~/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py /path/to/tradernet-mcp-codex
 ```
 
+## Auth notes
+
+| Channel | Headers | Typical tools |
+|---------|---------|---------------|
+| **HMAC** | `X-TN-API-Key` + `X-TN-API-Secret` | `quotes_get`, `portfolio_get`, orders, reports |
+| **SID** | `X-TN-SID` (after `auth_by_login`) | `get_sid_info` and other session tools |
+
+- `portfolio_get` works **only** via HMAC.
+- Codex reads `env_http_headers` from the process environment at **start**.
+  After changing env or SID: `source` the files, fully quit Codex, relaunch from
+  that shell. Soft reload is not enough.
+- Do **not** rely on Dock / Start Menu relaunch for picking up new env.
+- Optional SID cache: `~/.config/tn-mcp/session.env` (shared across clients;
+  see the skill).
+- `auth_by_login` MCP args are snake_case (`remember_me: 1`). Tool args are
+  **not** auto-expanded from env — never paste passwords into chat.
+- Live orders may also need `orders_open_security_session` +
+  `orders_confirm_security_session` before `orders_put`.
+
+## Security
+
+- Secrets live only in env / local files — never in the plugin, repo or chat.
+- Plugin `.mcp.json` sets `approval_mode: prompt` for write/trade/auth tools
+  (orders including security-session open/confirm, `tariff_select`,
+  watchlist/alert changes, `reports_upload_file`, `switch_to_connected_user`,
+  `auth_by_login`, `auth_by_sms`, `get_auth_sms`). The skill also asks before
+  those tools.
+- One-message MCP-only install may have **no** approval prompts until you merge
+  the plugin tool policies — confirm ticker, side, qty and price yourself before
+  any write/trade call.
+- Quote/market reads are fine for smoke checks. Portfolio and reports can
+  contain PII — treat responses carefully. `reports_upload_file` is a write,
+  not a read-only tool.
+
 ## Related integrations
 
 | Client | Repository | What you get |
 |--------|------------|--------------|
-| **Cursor** | [tradernet-mcp](https://github.com/tradernet-api/tradernet-mcp) | Full plugin: rules, commands, hook, skill |
+| **Cursor** | [tradernet-mcp-cursor](https://github.com/tradernet-api/tradernet-mcp-cursor) | One-prompt MCP + full plugin (rules, commands, hook, skill) |
 | **Claude Desktop** | [tradernet-mcp-claude](https://github.com/tradernet-api/tradernet-mcp-claude) | `mcp-remote` config + optional SID skill |
 | **Codex** (this repo) | [tradernet-mcp-codex](https://github.com/tradernet-api/tradernet-mcp-codex) | Codex plugin with MCP config and safety skill |
+
+Product overview: [mcp.tradernet.com](https://mcp.tradernet.com/).
+
+The old GitHub slug `tradernet-api/tradernet-mcp` redirects to the Cursor repo.
 
 ## License
 
