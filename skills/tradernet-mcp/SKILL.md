@@ -1,79 +1,130 @@
 ---
 name: tradernet-mcp
-description: Use Tradernet MCP tools from Codex safely, including quote and news lookups, portfolio reads, SID refresh, and explicit confirmation for real-account write or trade operations.
+description: >-
+  Use Tradernet MCP tools from Codex safely: quotes, news, portfolio reads,
+  orders, reports, tariffs, watchlists, alerts, SID refresh, and explicit
+  confirmation for real-account write or trade operations.
 ---
 
 # Tradernet MCP for Codex
 
-Tradernet MCP gives Codex access to Tradernet API tools over Streamable HTTP. Use this skill whenever the user asks for Tradernet market data, quotes, portfolio reads, orders, reports, tariffs, watchlists, alerts, SID refresh, or MCP connection troubleshooting.
+Tradernet MCP gives Codex access to ~61 Tradernet API tools over Streamable
+HTTP (`https://tradernet.com/mcp/tn`): quotes, portfolio, orders, news, alerts,
+watchlists, analytics, tariffs/plans, reports, and SID session utilities.
 
-## Safety Defaults
+Use this skill whenever the user asks for Tradernet market data, portfolio
+reads, orders, reports, tariffs, watchlists, alerts, SID refresh, or MCP
+connection troubleshooting.
 
-- Treat every Tradernet MCP call as operating against a real Tradernet account.
-- Never print, store in the repo, or commit `TN_API_KEY`, `TN_API_SECRET`, `TN_LOGIN`, `TN_PASSWORD`, or `TN_SID`.
-- Keep secrets in the user's shell environment or in a local file outside the repo, such as `~/.config/tn-mcp/credentials.env` with mode `600`.
-- Before any write, trade, tariff, upload, alert, watchlist, or account-switch action, confirm the exact tool name and material parameters with the user.
-- Read-only tools such as quotes, news, market status, historical candles, portfolio reads, and reports can be used directly when the user asks for them.
+## Safety defaults
+
+- Treat every Tradernet MCP call as operating against a **real** Tradernet
+  account with real money.
+- Never print, store in the repo, or commit `TN_API_KEY`, `TN_API_SECRET`,
+  `TN_LOGIN`, `TN_PASSWORD`, or `TN_SID`.
+- Keep secrets in the user's shell environment or in local files outside the
+  repo: `~/.config/tn-mcp/credentials.env` and optional
+  `~/.config/tn-mcp/session.env` (dir mode `700`, files mode `600`).
+- Never solicit passwords or API secrets in chat. If credentials are missing,
+  create placeholder files and stop; tell the user to fill them in themselves.
+- Before any write, trade, tariff, upload, alert, watchlist, security-session,
+  auth, or account-switch action, confirm the exact tool name and material
+  parameters with the user.
+- Safe **read** tools (quotes, news, market status, historical candles,
+  portfolio reads, report **downloads**/URLs, tariff list) can run when the
+  user asks for them. `reports_upload_file` is a **write**, not read-only.
+- Portfolio and report payloads can contain PII — do not paste raw dumps into
+  shared logs or tickets.
 
 ## Environment
 
-The plugin MCP config reads credentials from HTTP headers populated by environment variables:
+The plugin MCP config maps HTTP headers from environment variable **names**
+via `env_http_headers` (no secrets in `.mcp.json`):
 
 ```bash
 export TN_API_KEY="your-api-key"
 export TN_API_SECRET="your-api-secret"
-export TN_LOGIN="user@example.com"
-export TN_PASSWORD="your-password"
+# optional for SID login tools:
+# export TN_LOGIN="user@example.com"
+# export TN_PASSWORD="your-password"
 ```
 
-`TN_SID` is optional. HMAC tools such as quotes, portfolio, order history, and many reports work with `TN_API_KEY` and `TN_API_SECRET`.
+`TN_SID` is optional. HMAC tools such as quotes, portfolio, order history, and
+many reports work with `TN_API_KEY` and `TN_API_SECRET`.
 
-For Codex-local SID caching, prefer:
+| Channel | Headers | Typical tools |
+|---------|---------|---------------|
+| **HMAC** | `X-TN-API-Key` + `X-TN-API-Secret` | `quotes_get`, `portfolio_get`, orders, reports |
+| **SID** | `X-TN-SID` (after `auth_by_login`) | `get_sid_info` and other session tools |
 
-```bash
-~/.codex/tn-mcp/session.env
-```
+- `portfolio_get` works **only** via HMAC.
+- Env headers are read when Codex **starts**. After changing env or SID:
+  `source` the files, fully quit Codex, relaunch from that shell. Soft reload
+  and Dock / Start Menu relaunch are not enough.
+- Prefer SID cache at `~/.config/tn-mcp/session.env` (shared across clients).
+  Do not store live SID under a project path that is easy to commit.
 
-with mode `600` and content:
+## SID refresh workflow
 
-```bash
-export TN_SID="session-id"
-```
+Use this when the user asks to refresh SID, when a SID tool returns
+`401 Invalid credentials`, or when `get_sid_info` fails.
 
-## SID Refresh Workflow
-
-Use this workflow when the user asks to refresh SID, when a SID tool returns `401 Invalid credentials`, or when `get_sid_info` fails.
-
-1. Verify that `TN_LOGIN` and `TN_PASSWORD` are present in the current environment without printing their values.
-2. Call `auth_by_login` with `remember_me: 1`.
+1. Confirm `TN_LOGIN` and `TN_PASSWORD` exist in
+   `~/.config/tn-mcp/credentials.env` without printing their values. If
+   missing, ask the user to edit that file themselves — never solicit a
+   password in chat.
+2. Call `auth_by_login` with snake_case args and `remember_me: 1`. MCP tool
+   args are **not** auto-expanded from env; read values in the shell without
+   pasting them into chat. Prefer a short confirmation that the user
+   authorizes a login call.
 3. Validate the returned SID with `get_sid_info`.
-4. Store the SID in `~/.codex/tn-mcp/session.env` with directory mode `700` and file mode `600` if the user has approved local SID caching.
-5. For the current thread, pass the SID explicitly to SID-based tools when needed.
+4. If the user approved local SID caching, store **only**:
 
-## Common Read Workflows
+   ```bash
+   mkdir -p ~/.config/tn-mcp && chmod 700 ~/.config/tn-mcp
+   umask 077
+   printf 'export TN_SID="%s"\n' "<SID>" > ~/.config/tn-mcp/session.env
+   chmod 600 ~/.config/tn-mcp/session.env
+   ```
+
+5. Ask the user to `source` credentials + session files, fully quit Codex, and
+   relaunch from that shell so `X-TN-SID` is picked up. For the current thread,
+   pass the SID explicitly to SID-based tools when needed.
+
+## Data quirks
+
+- Numbers often arrive as strings (`"p": "10.08600000"`). Cast before math.
+- `quotes_get` — `tickers` is a **list**, even for one symbol:
+  `{ "tickers": ["AAPL.US"] }`.
+- `quotes_get_hloc` — ticker is a **string**; candle order is
+  `[HIGH, LOW, OPEN, CLOSE]`.
+- Prefer pagination / filters on large responses (`max_count`, date ranges,
+  compact tariff scopes).
+
+## Common read workflows
 
 For a market snapshot:
 
-- Use `quotes_get` for current quotes.
-- Use `quotes_get_hloc` for daily or intraday candles.
-- Use `quotes_get_news_list` for ticker news.
-- Use `reference_get_options` for the option chain.
+- `reference_get_market_status` for connectivity / market status
+- `quotes_get` for current quotes
+- `quotes_get_hloc` for daily or intraday candles
+- `quotes_get_news_list` for ticker news
+- `reference_get_options` for the option chain
+- `portfolio_get` for an HMAC portfolio snapshot
 
-For historical candles, remember that Tradernet returns each candle as:
+Smoke-check order: `reference_get_market_status` → `quotes_get` →
+`portfolio_get`.
 
-```text
-[high, low, open, close]
-```
+## Write and trade tools
 
-Convert it before presenting OHLC tables.
-
-## Write And Trade Tools
-
-The following tools require explicit user confirmation immediately before use:
+The following tools require explicit user confirmation immediately before use
+(plugin `.mcp.json` also prompts for them when installed):
 
 - `orders_put`
 - `orders_delete`
 - `orders_set_stop_loss`
+- `orders_open_security_session`
+- `orders_confirm_security_session`
 - `tariff_select`
 - `alerts_add`
 - `alerts_delete`
@@ -84,8 +135,16 @@ The following tools require explicit user confirmation immediately before use:
 - `quotes_update_list`
 - `quotes_make_list_selected`
 - `reports_upload_file`
+- `switch_to_connected_user`
 - `auth_by_login`
 - `auth_by_sms`
-- `switch_to_connected_user`
+- `get_auth_sms`
 
-For linked-account selectors, verify the target with `list_connected_users_assets` before any write or trade tool. Do not rely on a typo-prone selector.
+Live orders may need `orders_open_security_session` +
+`orders_confirm_security_session` before `orders_put`.
+
+For linked-account selectors, verify the target with
+`list_connected_users_assets` before any write or trade tool. Do not rely on a
+typo-prone selector. Before placing an order, check the ticker with
+`orders_check_allowed_ticker` and confirm price, quantity, and side with the
+user.
