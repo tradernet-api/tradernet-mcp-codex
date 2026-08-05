@@ -7,6 +7,7 @@
     "url": "https://tradernet.com/"
   },
   "homepage": "https://mcp.tradernet.com/",
+  "repository": "https://github.com/tradernet-api/tradernet-mcp-codex",
   "license": "MIT",
   "keywords": [
     "tradernet",
