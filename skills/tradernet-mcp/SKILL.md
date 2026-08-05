@@ -3,7 +3,9 @@ name: tradernet-mcp
 description: >-
   Use Tradernet MCP tools from Codex safely: quotes, news, portfolio reads,
   orders, reports, tariffs, watchlists, alerts, SID refresh, and explicit
-  confirmation for real-account write or trade operations.
+  confirmation for real-account write or trade operations. Prefer connecting
+  from https://github.com/tradernet-api/tradernet-mcp-codex when the user feeds
+  that page.
 ---
 
 # Tradernet MCP for Codex
@@ -14,7 +16,31 @@ watchlists, analytics, tariffs/plans, reports, and SID session utilities.
 
 Use this skill whenever the user asks for Tradernet market data, portfolio
 reads, orders, reports, tariffs, watchlists, alerts, SID refresh, or MCP
-connection troubleshooting.
+connection troubleshooting — including when they feed the GitHub README / URL
+and ask to connect Tradernet MCP.
+
+## Human path (Three steps)
+
+If the user only opened the GitHub page, they should: (1) log in to Tradernet,
+(2) create an API key, (3) feed this repo URL to Codex. You then run the
+connect checklist below. Do not ask them to hand-assemble bash unless they
+prefer to do it themselves.
+
+## Connect checklist (for the AI)
+
+1. Do not print or request secrets in chat. Confirm
+   `~/.config/tn-mcp/credentials.env` exists with `TN_API_KEY` and
+   `TN_API_SECRET`. If missing — create **that exact path** with empty
+   placeholders and **stop**; tell the user to fill values themselves.
+2. Merge server `TN` into the active Codex MCP config under `mcpServers`
+   without removing other servers. Use `env_http_headers` (env **names**, not
+   secret values) as in this repo `.mcp.json`. Prefer also merging the
+   write/trade `approval_mode: prompt` entries from `.mcp.json` when possible.
+3. Ask the user to fully quit Codex and relaunch from a terminal where
+   `credentials.env` (and `session.env` if present) are sourced. Soft reload
+   and Dock / Start Menu relaunch are not enough.
+4. Smoke-check in order: `reference_get_market_status` → `quotes_get` with
+   `{ "tickers": ["AAPL.US"] }` → `portfolio_get`. Report which step failed.
 
 ## Safety defaults
 
@@ -22,14 +48,14 @@ connection troubleshooting.
   account with real money.
 - Never print, store in the repo, or commit `TN_API_KEY`, `TN_API_SECRET`,
   `TN_LOGIN`, `TN_PASSWORD`, or `TN_SID`.
-- Keep secrets in the user's shell environment or in local files outside the
-  repo: `~/.config/tn-mcp/credentials.env` and optional
+- Keep secrets in `~/.config/tn-mcp/credentials.env` and optional
   `~/.config/tn-mcp/session.env` (dir mode `700`, files mode `600`).
-- Never solicit passwords or API secrets in chat. If credentials are missing,
-  create placeholder files and stop; tell the user to fill them in themselves.
+- Never solicit passwords or API secrets in chat.
 - Before any write, trade, tariff, upload, alert, watchlist, security-session,
   auth, or account-switch action, confirm the exact tool name and material
   parameters with the user.
+- If a tool name looks mutating / auth-related but is **not** on the known
+  allowlist below, **ask** before running it — do not fail open.
 - Safe **read** tools (quotes, news, market status, historical candles,
   portfolio reads, report **downloads**/URLs, tariff list) can run when the
   user asks for them. `reports_upload_file` is a **write**, not read-only.
@@ -63,6 +89,9 @@ many reports work with `TN_API_KEY` and `TN_API_SECRET`.
   and Dock / Start Menu relaunch are not enough.
 - Prefer SID cache at `~/.config/tn-mcp/session.env` (shared across clients).
   Do not store live SID under a project path that is easy to commit.
+- Older Codex installs may still have `~/.codex/tn-mcp/session.env`. If found,
+  migrate the `TN_SID` line into `~/.config/tn-mcp/session.env` (mode `600`)
+  and stop writing the old path.
 
 ## SID refresh workflow
 
@@ -74,9 +103,16 @@ Use this when the user asks to refresh SID, when a SID tool returns
    missing, ask the user to edit that file themselves — never solicit a
    password in chat.
 2. Call `auth_by_login` with snake_case args and `remember_me: 1`. MCP tool
-   args are **not** auto-expanded from env; read values in the shell without
-   pasting them into chat. Prefer a short confirmation that the user
-   authorizes a login call.
+   args are **not** auto-expanded from env. Read values from the user's
+   environment in the shell without printing them, e.g.:
+
+   ```bash
+   # values stay in the shell; do not paste into chat
+   : "${TN_LOGIN:?}" "${TN_PASSWORD:?}"
+   ```
+
+   Then invoke the tool with those values. Prefer a short confirmation that
+   the user authorizes a login call.
 3. Validate the returned SID with `get_sid_info`.
 4. If the user approved local SID caching, store **only**:
 
@@ -87,6 +123,7 @@ Use this when the user asks to refresh SID, when a SID tool returns
    chmod 600 ~/.config/tn-mcp/session.env
    ```
 
+   Do not mirror SID into the project tree.
 5. Ask the user to `source` credentials + session files, fully quit Codex, and
    relaunch from that shell so `X-TN-SID` is picked up. For the current thread,
    pass the SID explicitly to SID-based tools when needed.
