@@ -1,6 +1,6 @@
 # Tradernet MCP for Codex
 
-**Trade-grade Tradernet API tools inside OpenAI Codex — connect in one agent message.**
+**Trade-grade Tradernet API tools inside OpenAI Codex.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](https://github.com/tradernet-api/tradernet-mcp-codex/blob/master/.codex-plugin/plugin.json)
@@ -17,10 +17,29 @@
 
 > **Warning:** Every call runs against a **real Tradernet account** — real data, orders and money. Use a dedicated test account, not your production one.
 
-## Connect in one agent message
+## Three steps
 
-1. Create an [API key](https://tradernet.com/tradernet-api/auth-api) (`apiSecret` is shown only once).
-2. Save credentials locally (**never paste secrets into chat**):
+If you opened this page yourself (GitHub / GitHub Pages) — do only this:
+
+1. **Log in** to your Tradernet account:  
+   [tradernet.com/login](https://tradernet.com/login)
+2. **Create an API key** (`apiSecret` is shown only once):  
+   [tradernet.com/tradernet-api/auth-api](https://tradernet.com/tradernet-api/auth-api)
+3. **Feed this page to your AI** — open [OpenAI Codex](https://openai.com/codex) and send this URL (or paste the whole page):  
+   `https://github.com/tradernet-api/tradernet-mcp-codex`  
+   Ask it to connect Tradernet MCP using this guide.
+
+That is enough. The agent will set up env, MCP config, relaunch and smoke checks.
+Details below are for the agent (or for you if you prefer to do it by hand).
+
+## Connect in one agent message (for the AI)
+
+Use this if the user already completed **Three steps** (logged in + has an API key)
+and asked you to connect Tradernet MCP from this page.
+
+### Credentials file
+
+Save keys locally (**never paste secrets into chat**). The human edits the file:
 
 ```bash
 mkdir -p ~/.config/tn-mcp && chmod 700 ~/.config/tn-mcp
@@ -34,11 +53,9 @@ EOF
 chmod 600 ~/.config/tn-mcp/credentials.env
 ```
 
-Edit the placeholders in that file yourself (a text editor is fine). Do not send
-keys or passwords to the agent.
+### Load env and start Codex from that shell
 
-3. Load env and **start Codex from that same shell** (GUI / Dock / Start Menu
-   launches often miss these variables):
+GUI / Dock / Start Menu launches often miss these variables:
 
 ```bash
 source ~/.config/tn-mcp/credentials.env
@@ -56,10 +73,12 @@ Optional persistent load in `~/.zshrc` / `~/.bashrc`:
 [ -f ~/.config/tn-mcp/session.env ] && source ~/.config/tn-mcp/session.env
 ```
 
-4. In Codex, paste:
+### Agent checklist
+
+Paste into Codex if the user did not already feed this whole page:
 
 ```
-Connect Tradernet MCP for Codex.
+Connect Tradernet MCP using https://github.com/tradernet-api/tradernet-mcp-codex
 
 1) Do not print or request secrets in chat. Confirm that
    ~/.config/tn-mcp/credentials.env exists with TN_API_KEY and TN_API_SECRET.
