@@ -1,8 +1,12 @@
-.DS_Store
-.idea/
-*.log
-node_modules/
+# Never commit real secrets or live session files
 credentials.env
 session.env
 tn-session.env
 tn-session.json
+*.local.json
+
+# OS / IDE
+.DS_Store
+.idea/
+*.log
+node_modules/

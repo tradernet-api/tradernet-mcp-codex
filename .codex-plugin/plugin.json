@@ -1,12 +1,12 @@
 {
   "name": "tradernet-mcp-codex",
   "version": "1.0.0",
-  "description": "Connect Codex to Tradernet over MCP with safe workflows for quotes, portfolio data, orders, reports, tariffs, and SID session refresh.",
+  "description": "Connect Codex to Tradernet over MCP (Streamable HTTP): quotes, portfolio, orders, news, alerts, watchlists, analytics, tariffs/plans, reports, and SID session utilities. Keeps secrets in environment variables and includes safety guidance for real-account actions.",
   "author": {
     "name": "Tradernet",
     "url": "https://tradernet.com/"
   },
-  "homepage": "https://tradernet.com/tradernet-api/mcp",
+  "homepage": "https://mcp.tradernet.com/",
   "license": "MIT",
   "keywords": [
     "tradernet",
@@ -21,14 +21,14 @@
   "interface": {
     "displayName": "Tradernet MCP",
     "shortDescription": "Use Tradernet API tools from Codex",
-    "longDescription": "Tradernet MCP connects Codex to Tradernet over Streamable HTTP. It exposes market data, portfolio reads, orders, tariffs, reports, watchlists, alerts, and SID-based session utilities. The plugin keeps secrets in environment variables and includes safety guidance for real-account actions.",
+    "longDescription": "Tradernet MCP connects Codex to Tradernet over Streamable HTTP. It exposes ~61 tools for market data, portfolio reads, orders, news, alerts, watchlists, analytics, tariffs/plans, reports, and SID-based session utilities. The plugin keeps secrets in environment variables and includes safety guidance for real-account actions.",
     "developerName": "Tradernet",
     "category": "Developer Tools",
     "capabilities": [
       "Interactive",
       "Write"
     ],
-    "websiteURL": "https://tradernet.com/tradernet-api/mcp",
+    "websiteURL": "https://mcp.tradernet.com/",
     "defaultPrompt": [
       "Check TSLA quotes and recent Tradernet news",
       "Refresh my Tradernet SID for Codex",
